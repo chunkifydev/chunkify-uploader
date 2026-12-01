@@ -387,12 +387,12 @@ Here are all the events, when they will fire, and what they hold:
 
 The success event contains the selected File and the completion result as `data`: `{ id, status, source_id, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
 
-Use `data` to show the result straight away, for example a player or a link to the new Asset. To save the Asset to your own records, read `asset_id` on your backend from the Upload it created (`GET /uploads/{id}`) instead of trusting an id sent by the browser. Completion is synchronous, so the Upload already has it when the browser sees success; you don't need to wait for the `upload.completed` webhook.
+Your backend can also get these ids from the Upload or the `upload.completed` webhook.
 
 ```javascript
 uploader.addEventListener('upload-success', (event) => {
   const assetId = event.detail.data?.asset_id;
-  if (assetId) showProcessing(assetId); // display only; save it server-side from the Upload
+  if (assetId) showProcessing(assetId);
 });
 ```
 
