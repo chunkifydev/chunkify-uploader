@@ -223,6 +223,7 @@ const uploadHandler = async (req, res) => {
     try {
         const upload = await client.uploads.create({
             file_size_bytes,
+            // create_asset: true, // also create an Asset; its id is returned as asset_id on success
         });
         // Return only the per-upload capabilities. Keep tokens and credentials on the server.
         res.set('Cache-Control', 'no-store');
@@ -381,10 +382,19 @@ Here are all the events, when they will fire, and what they hold:
 | ----------------- | ----------------- | --------------------------------- | ----------------------------------- |
 | `upload-progress` | onUploadProgress  | When upload status updates        | `{ progress: number }`              |
 | `upload-error`    | onUploadError     | When upload fails                 | `{ error: string, status: number }` |
-| `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File, data?: unknown }`    |
+| `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File, data?: UploadCompletion }` |
 | `file-selected`   | onFileSelected    | When a file is selected           | `{ file: File }`                    |
 
-The success event contains the selected File and, when the completion response has a JSON body, its `data` object passed through unchanged (for example the created asset's ID). `data` is `undefined` when the response has no body (such as a 204) or the body can't be parsed, so don't rely on it alone: your backend can always read the result from the Upload or the `upload.completed` webhook.
+The success event contains the selected File and the completion result as `data`: `{ id, status, source_id, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
+
+Use `data` to show the result straight away, for example a player or a link to the new Asset. To save the Asset to your own records, read `asset_id` on your backend from the Upload it created (`GET /uploads/{id}`) instead of trusting an id sent by the browser. Completion is synchronous, so the Upload already has it when the browser sees success; you don't need to wait for the `upload.completed` webhook.
+
+```javascript
+uploader.addEventListener('upload-success', (event) => {
+  const assetId = event.detail.data?.asset_id;
+  if (assetId) showProcessing(assetId); // display only; save it server-side from the Upload
+});
+```
 
 The `upload-reset` event fires when the component resets. Call `uploader.reset()` or dispatch a `reset` event for explicit start-over. Reset cancels active browser requests, ignores pending provider results, and discards the retained file, session, and ETags. It does not delete the Upload or its stored file. The next selection needs a fresh session; replace a static session object first.
 

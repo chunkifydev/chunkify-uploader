@@ -36,10 +36,24 @@ interface UploadState {
 }
 
 export type UploadProvider = UploadSession | ((file: File) => Promise<UploadSession>);
+/** The completed Upload and the media it created, as returned by the completion endpoint. */
+export interface UploadCompletion {
+    /** The Upload id. */
+    id: string;
+    status: 'completed';
+    /** The Source created from the file. */
+    source_id: string;
+    /** The Asset created from the Upload. Present only when the Upload was created with `create_asset: true`. */
+    asset_id?: string;
+}
+
 export interface UploadSuccessDetail {
     file: File;
-    /** The `data` object from the completion response, passed through unchanged. Undefined when the response has no JSON body (e.g. 204). */
-    data?: unknown;
+    /**
+     * The `data` object from the completion response, passed through unchanged.
+     * Undefined when the response has no JSON body (e.g. 204) or it can't be parsed.
+     */
+    data?: UploadCompletion;
 }
 export interface UploadErrorDetail { error: string; status: number; }
 
@@ -513,7 +527,7 @@ export class ChunkifyUploader extends HTMLElement {
         });
     }
 
-    private async completeUpload(state: UploadState, signal: AbortSignal): Promise<unknown> {
+    private async completeUpload(state: UploadState, signal: AbortSignal): Promise<UploadCompletion | undefined> {
         signal.throwIfAborted();
         const controller = new AbortController();
         const abort = () => controller.abort();
