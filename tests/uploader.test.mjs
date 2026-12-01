@@ -81,7 +81,7 @@ function setup(t, session = multipart()) {
     };
 }
 
-test(`single PUT uses the returned URL and empty completion; only 204 succeeds`, async t => {
+test(`single PUT uses the returned URL and empty completion; 204 succeeds without data`, async t => {
     const session = single();
     const h = setup(t, session);
     let finish;
@@ -99,7 +99,37 @@ test(`single PUT uses the returned URL and empty completion; only 204 succeeds`,
     assert.equal(h.uploader.hasAttribute('success'), false);
     finish({ status: 204 }); await flush();
     assert.equal(h.uploader.hasAttribute('success'), true);
+    const success = h.events.find(e => e.type === 'upload-success');
+    assert.equal(success.detail.file, h.file);
+    assert.equal(success.detail.data, undefined);
 });
+
+for (const status of [200, 201]) {
+    test(`completion ${status} succeeds and passes response data through`, async t => {
+        const h = setup(t);
+        const data = { id: 'asset_123', extra: { nested: true } };
+        h.completions.push({ status, body: { data } });
+        h.choose(); await flush();
+        assert.equal(h.uploader.hasAttribute('success'), true);
+        assert.equal(h.uploader.hasAttribute('error'), false);
+        assert.equal(h.posts.length, 1);
+        assert.deepEqual(h.events.find(e => e.type === 'upload-success').detail.data, data);
+    });
+}
+
+for (const [name, json] of [
+    ['an unparseable body', async () => { throw new SyntaxError('Unexpected token <'); }],
+    ['a body without data', async () => ({ ok: true })],
+]) {
+    test(`completion 200 with ${name} still succeeds without data`, async t => {
+        const h = setup(t);
+        h.completions.push(async () => ({ status: 200, headers: new Headers(), json }));
+        h.choose(); await flush();
+        assert.equal(h.uploader.hasAttribute('success'), true);
+        assert.equal(h.posts.length, 1);
+        assert.equal(h.events.find(e => e.type === 'upload-success').detail.data, undefined);
+    });
+}
 
 
 test('multipart slices by part number, transfers sequentially, aggregates progress and preserves exact ETags', async t => {
@@ -263,7 +293,7 @@ test('expiry during backoff stops requests and disables retry', async t => {
     assert.equal(h.providerCalls(), 1);
 });
 
-for (const status of [200, 400, 401, 409, 410]) {
+for (const status of [400, 401, 409, 410]) {
     test(`completion ${status} does not succeed or retry`, async t => {
         const h = setup(t);
         h.completions.push({ status });

@@ -148,7 +148,7 @@ For single PUT, the component sends the file to `upload_url`, then sends an empt
 }
 ```
 
-Multipart completion uses `Content-Type: application/json`. Completion sends no Project token or cookies, and success requires HTTP 204. File bytes go directly from the browser to storage. Each session belongs to one file; retries reuse that session.
+Multipart completion uses `Content-Type: application/json`. Completion sends no Project token or cookies, and any 2xx response confirms completion. File bytes go directly from the browser to storage. Each session belongs to one file; retries reuse that session.
 
 ### Fetching the upload session asynchronously
 
@@ -223,6 +223,7 @@ const uploadHandler = async (req, res) => {
     try {
         const upload = await client.uploads.create({
             file_size_bytes,
+            // create_asset: true, // also create an Asset; its id is returned as asset_id on success
         });
         // Return only the per-upload capabilities. Keep tokens and credentials on the server.
         res.set('Cache-Control', 'no-store');
@@ -381,10 +382,19 @@ Here are all the events, when they will fire, and what they hold:
 | ----------------- | ----------------- | --------------------------------- | ----------------------------------- |
 | `upload-progress` | onUploadProgress  | When upload status updates        | `{ progress: number }`              |
 | `upload-error`    | onUploadError     | When upload fails                 | `{ error: string, status: number }` |
-| `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File }`  |
+| `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File, data?: UploadCompletion }` |
 | `file-selected`   | onFileSelected    | When a file is selected           | `{ file: File }`                    |
 
-The success event contains the selected File. It does not return a Source ID; your backend can read it from the Upload or the `upload.completed` webhook.
+The success event contains the selected File and the completion result as `data`: `{ id, status, source_id, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
+
+Your backend can also get these ids from the Upload or the `upload.completed` webhook.
+
+```javascript
+uploader.addEventListener('upload-success', (event) => {
+  const assetId = event.detail.data?.asset_id;
+  if (assetId) showProcessing(assetId);
+});
+```
 
 The `upload-reset` event fires when the component resets. Call `uploader.reset()` or dispatch a `reset` event for explicit start-over. Reset cancels active browser requests, ignores pending provider results, and discards the retained file, session, and ETags. It does not delete the Upload or its stored file. The next selection needs a fresh session; replace a static session object first.
 
@@ -426,7 +436,7 @@ Here we display in the console the uploaded file name when the upload is complet
 
 Each transfer and completion request gets up to three total attempts for network failures, timeouts, HTTP 408, 429, and 5xx responses. Delays start at 500 ms and then 1 second. `Retry-After` can extend the delay up to 30 seconds. A larger value stops automatic retries rather than retrying before the server permits it. Completion requests time out after 30 seconds; transfers time out after 120 seconds without progress.
 
-After automatic attempts are exhausted, `<chunkify-uploader-retry>` resumes the failed step using the retained file and session. You can also call `uploader.retry()`. Completed parts are not sent again. Once the transfer has finished, Retry only repeats completion with the same URL and body. If a completion response was lost after the server succeeded, the same completion request can return 204 without creating another Source. Retry does not request a fresh session once one has been accepted.
+After automatic attempts are exhausted, `<chunkify-uploader-retry>` resumes the failed step using the retained file and session. You can also call `uploader.retry()`. Completed parts are not sent again. Once the transfer has finished, Retry only repeats completion with the same URL and body. If a completion response was lost after the server succeeded, the same completion request can succeed again without creating another Source. Retry does not request a fresh session once one has been accepted.
 
 Retry appears when recovery is possible, indicated by the uploader's `retryable` attribute. HTTP 403 is not treated as proof of expiry and is not retried automatically. You may retry the same session after fixing permissions. A known expiry or HTTP 410 requires a new session through explicit start-over. Other non-retryable client errors, such as an invalid session or completion conflict, also require start-over. If the provider failed before returning a session, a manual retry calls it again with the retained file.
 

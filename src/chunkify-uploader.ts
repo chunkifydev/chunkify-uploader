@@ -36,7 +36,25 @@ interface UploadState {
 }
 
 export type UploadProvider = UploadSession | ((file: File) => Promise<UploadSession>);
-export interface UploadSuccessDetail { file: File; }
+/** The completed Upload and the media it created, as returned by the completion endpoint. */
+export interface UploadCompletion {
+    /** The Upload id. */
+    id: string;
+    status: 'completed';
+    /** The Source created from the file. */
+    source_id: string;
+    /** The Asset created from the Upload. Present only when the Upload was created with `create_asset: true`. */
+    asset_id?: string;
+}
+
+export interface UploadSuccessDetail {
+    file: File;
+    /**
+     * The `data` object from the completion response, passed through unchanged.
+     * Undefined when the response has no JSON body (e.g. 204) or it can't be parsed.
+     */
+    data?: UploadCompletion;
+}
 export interface UploadErrorDetail { error: string; status: number; }
 
 class UploadRequestError extends Error {
@@ -360,14 +378,14 @@ export class ChunkifyUploader extends HTMLElement {
             }
             this.updateProgress(100);
             signal.throwIfAborted();
-            await this.withRetries(state.session, signal, () => this.completeUpload(state, signal));
+            const data = await this.withRetries(state.session, signal, () => this.completeUpload(state, signal));
             signal.throwIfAborted();
             this.operation = undefined;
             this.state = undefined;
             this.removeAttribute('uploading');
             this.setAttribute('success', '');
             this.dispatchEvent(new CustomEvent<UploadSuccessDetail>('upload-success', {
-                detail: { file: state.file },
+                detail: { file: state.file, data },
             }));
         } catch (error) {
             if (signal.aborted) return;
@@ -509,7 +527,7 @@ export class ChunkifyUploader extends HTMLElement {
         });
     }
 
-    private async completeUpload(state: UploadState, signal: AbortSignal) {
+    private async completeUpload(state: UploadState, signal: AbortSignal): Promise<UploadCompletion | undefined> {
         signal.throwIfAborted();
         const controller = new AbortController();
         const abort = () => controller.abort();
@@ -523,7 +541,16 @@ export class ChunkifyUploader extends HTMLElement {
                     body: JSON.stringify({ parts: state.parts }),
                 } : {}),
             });
-            if (response.status === 204) return;
+            if (response.status >= 200 && response.status < 300) {
+                // Any 2xx confirms completion. The body is optional extra information.
+                if (response.status === 204) return undefined;
+                try {
+                    const body = await response.json();
+                    return body?.data;
+                } catch {
+                    return undefined;
+                }
+            }
             let message = `Upload completion failed with status: ${response.status}`;
             try {
                 const body = await response.json();
