@@ -2,6 +2,10 @@
   "name": "@chunkify/uploader",
   "version": "2.1.0",
   "description": "A file upload web component",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chunkifydev/chunkify-uploader.git"
+  },
   "main": "./dist/chunkify-uploader.cjs.js",
   "module": "./dist/chunkify-uploader.mjs",
   "publishConfig": {
