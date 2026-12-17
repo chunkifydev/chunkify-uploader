@@ -36,6 +36,21 @@ interface UploadState {
 }
 
 export type UploadProvider = UploadSession | ((file: File) => Promise<UploadSession>);
+/** Temporary credentials for one poster replacement on the newly created Asset. */
+export interface PosterSession {
+    id: string;
+    width: number;
+    height: number;
+    playback_url?: string;
+    thumbnails_url?: string;
+    poster_url?: string;
+    allowed_types: ('frame' | 'image')[];
+    upload_url?: string;
+    replacement_url: string;
+    status_url: string;
+    expires_at: string;
+}
+
 /** The completed Upload and the media it created, as returned by the completion endpoint. */
 export interface UploadCompletion {
     /** The Upload id. */
@@ -45,6 +60,8 @@ export interface UploadCompletion {
     source_id?: string;
     /** The Asset created from the Upload. Present only when the Upload was created with `create_asset: true`. */
     asset_id?: string;
+    /** Issued when the server opts in with create_asset and create_poster_session. */
+    poster_session?: PosterSession;
 }
 
 export interface UploadSuccessDetail {

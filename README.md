@@ -397,7 +397,9 @@ Here are all the events, when they will fire, and what they hold:
 | `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File, data?: UploadCompletion }` |
 | `file-selected`   | onFileSelected    | When a file is selected           | `{ file: File }`                    |
 
-The success event contains the selected File and the completion result as `data`: `{ id, status, source_id?, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
+To let a creator choose a poster immediately after uploading a video, set both `create_asset: true` and `create_poster_session: true` when creating the Upload on your server. Only opt in after checking that the creator may edit the new Asset. The browser receives `event.detail.data?.poster_session` alongside `asset_id`. The session allows one successful poster change within an hour. Use `allowed_types` to decide which choices to show. A frame-only session omits `upload_url`. Its signed URLs are credentials. Keep them out of logs, analytics and permanent storage.
+
+The success event contains the selected File and the completion result as `data`: `{ id, status, source_id?, asset_id?, poster_session? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
 
 Your backend can also get these ids from the Upload or the `upload.completed` webhook.
 

@@ -104,6 +104,32 @@ test(`single PUT uses the returned URL and empty completion; 204 succeeds withou
     assert.equal(success.detail.data, undefined);
 });
 
+test('forwards a frame-only Poster Session without an image upload URL', async t => {
+    const h = setup(t, single());
+    const poster_session = {
+        id: 'pss_frame', allowed_types: ['frame'], width: 720, height: 1280, expires_at: expiry,
+        replacement_url: 'https://api.test/replace', status_url: 'https://api.test/status',
+    };
+    h.completions.push({ status: 200, body: { data: { asset_id: 'ast_new', poster_session } } });
+    h.choose(); await flush();
+    assert.deepEqual(h.events.find(e => e.type === 'upload-success').detail.data.poster_session, poster_session);
+});
+
+test('forwards the opted-in Poster Session with its new Asset', async t => {
+    const h = setup(t, single());
+    const data = {
+        id: 'upl_video', status: 'completed', asset_id: 'ast_new',
+        poster_session: {
+            id: 'pss_new', allowed_types: ['frame', 'image'], width: 720, height: 1280, expires_at: expiry,
+            upload_url: 'https://api.test/uploads', replacement_url: 'https://api.test/replace',
+            status_url: 'https://api.test/status',
+        },
+    };
+    h.completions.push({ status: 200, body: { data } });
+    h.choose(); await flush();
+    assert.deepEqual(h.events.find(e => e.type === 'upload-success').detail.data, data);
+});
+
 for (const status of [200, 201]) {
     test(`completion ${status} succeeds and passes response data through`, async t => {
         const h = setup(t);
