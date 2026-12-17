@@ -328,7 +328,13 @@ You can enable drag and drop uploads using the attribute / property `drop`. The 
 
 Use `accept="image/jpeg,image/png,image/webp"` on the Web Component or React wrapper to change the file picker from its video and audio default. This is a browser hint. The server validates the uploaded file. Have your server create a temporary Upload with `purpose: "poster"` and `file_size_bytes` set to the selected file size. Omit storage and Asset settings.
 
-Read the Upload ID from `event.detail.data.id` on `upload-success` and send it as `upload_id` to your server with the crop selection. Poster uploads have no `source_id`. The Asset’s poster changes when your server requests replacement and receives `asset.poster.ready`.
+Poster images can be up to 10 MiB and 25 megapixels. Set `max-file-size="10"` (`maxFileSize={10}` in React) to reject larger files before they upload. The server checks the pixel limit when it processes the poster.
+
+```html HTML
+<chunkify-uploader accept="image/jpeg,image/png,image/webp" max-file-size="10"> ... </chunkify-uploader>
+```
+
+Read the Upload ID from `event.detail.data.id` on `upload-success` and send it as `upload_id` to your server with the crop selection. `data` can be `undefined` even when the upload succeeds, so also save the Upload ID on your server when it creates the Upload, and use the saved ID when the event has none. Poster uploads have no `source_id`. The Asset’s poster changes when your server requests replacement and receives `asset.poster.ready`.
 
 #### File size limit
 
