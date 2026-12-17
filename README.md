@@ -324,6 +324,12 @@ You can enable drag and drop uploads using the attribute / property `drop`. The 
 <chunkify-uploader drop> ... </chunkify-uploader>
 ```
 
+#### Poster images
+
+Use `accept="image/jpeg,image/png,image/webp"` on the Web Component or React wrapper to change the file picker from its video and audio default. This is a browser hint. The server validates the uploaded file. Have your server create a temporary Upload with `purpose: "poster"` and `file_size_bytes` set to the selected file size. Omit storage and Asset settings.
+
+Read the Upload ID from `event.detail.data.id` on `upload-success` and send it as `upload_id` to your server with the crop selection. Poster uploads have no `source_id`. The Asset’s poster changes when your server requests replacement and receives `asset.poster.ready`.
+
 #### File size limit
 
 You can configure the following attribute / property : `max-file-size` / `maxFileSize` to set the maximum size in **MB** accepted by the uploader. Any larger file will trigger an error.
@@ -385,7 +391,7 @@ Here are all the events, when they will fire, and what they hold:
 | `upload-success`  | onUploadSuccess   | When upload complete successfully | `{ file: File, data?: UploadCompletion }` |
 | `file-selected`   | onFileSelected    | When a file is selected           | `{ file: File }`                    |
 
-The success event contains the selected File and the completion result as `data`: `{ id, status, source_id, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
+The success event contains the selected File and the completion result as `data`: `{ id, status, source_id?, asset_id? }`. `id` is the Upload, `source_id` the created Source, and `asset_id` the created Asset, present only when your backend created the Upload with `create_asset: true`. `data` is `undefined` if the completion response had no readable body.
 
 Your backend can also get these ids from the Upload or the `upload.completed` webhook.
 
@@ -722,12 +728,12 @@ The workflow goes generally like this:
 
 #### 3. Handle webhooks events
 Listen for specific events:
-- `upload.completed`: The upload is completed and the source is created you can start a transcoding job using the `source_id` contained in the payload.
+- `upload.completed`: The Upload is complete. Media uploads include a Source. Poster image uploads only include the Upload.
 - `upload.failed`: Chunkify rejected the upload permanently. A temporary browser or completion error can leave the Upload waiting without emitting this event.
 - `upload.expired`: The Upload did not complete before expiration. The file may already have reached storage.
 
 #### 4. Store information about the upload
-Once the upload is completed and you receive the event, you can save the `source_id` found in the `upload.completed` event payload associating it with a relevant entity in your application.
+For media uploads, save `data.source.id` from the `upload.completed` webhook alongside the relevant record in your application.
 
 
 

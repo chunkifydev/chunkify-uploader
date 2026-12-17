@@ -16,6 +16,7 @@ declare global {
 export interface ChunkifyUploaderProps {
   upload?: UploadProvider;
   maxFileSize?: number;
+  accept?: string;
   drop?: boolean;
   
   // Event handlers
@@ -43,8 +44,10 @@ export const ChunkifyUploader: FC<ChunkifyUploaderProps> = (props) => {
     // Set properties
     element.upload = props.upload;
     element.maxFileSize = props.maxFileSize ?? 0;
+    if (props.accept == null) element.removeAttribute('accept');
+    else element.accept = props.accept;
     element.drop = props.drop ?? false;
-  }, [props.upload, props.maxFileSize, props.drop]);
+  }, [props.upload, props.maxFileSize, props.drop, props.accept]);
 
   useEffect(() => {
     if (!ref.current) return;

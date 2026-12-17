@@ -537,3 +537,21 @@ test('a late completion response after reset cannot alter a new upload', async t
     assert.equal(h.uploader.hasAttribute('success'), true);
     assert.equal(h.events.filter(e => e.type === 'upload-success').length, 1);
 });
+
+test('poster Upload returns its ID without a Source and accepts image files', async t => {
+    const h = setup(t, single());
+    const input = h.uploader.shadowRoot.querySelector('input');
+    assert.equal(input.accept, 'video/*,audio/*');
+    h.uploader.accept = 'image/jpeg,image/png,image/webp';
+    assert.equal(input.accept, h.uploader.accept);
+    const file = new h.window.File(['poster'], 'poster.png', { type: 'image/png' });
+    h.completions.push({ status: 200, body: { data: { id: 'upl_poster', status: 'completed' } } });
+    h.choose(file);
+    await flush();
+    assert.equal(h.puts[0].body, file);
+    const data = h.events.find(event => event.type === 'upload-success').detail.data;
+    assert.equal(data.id, 'upl_poster');
+    assert.equal(data.source_id, undefined);
+    h.uploader.removeAttribute('accept');
+    assert.equal(input.accept, 'video/*,audio/*');
+});

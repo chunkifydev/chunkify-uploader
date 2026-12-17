@@ -41,8 +41,8 @@ export interface UploadCompletion {
     /** The Upload id. */
     id: string;
     status: 'completed';
-    /** The Source created from the file. */
-    source_id: string;
+    /** The Source created for a media upload. Poster images do not create a Source. */
+    source_id?: string;
     /** The Asset created from the Upload. Present only when the Upload was created with `create_asset: true`. */
     asset_id?: string;
 }
@@ -76,7 +76,7 @@ class UploadRequestError extends Error {
 export class ChunkifyUploader extends HTMLElement {
     private dropListenersSetup: boolean = false;
     static get observedAttributes() {
-        return ['drop'];
+        return ['drop', 'accept'];
     }
     private _upload?: UploadProvider;
     private operation?: AbortController;
@@ -99,6 +99,7 @@ export class ChunkifyUploader extends HTMLElement {
         if (!this.initialized) {
             this.render();
             this.cacheElements();
+            this.fileInput.accept = this.accept;
             this.setupEventListeners();
             this.initialized = true;
         }
@@ -109,6 +110,7 @@ export class ChunkifyUploader extends HTMLElement {
     }
 
     attributeChangedCallback(name: string) {
+        if (name === 'accept' && this.fileInput) this.fileInput.accept = this.accept;
         if (name === 'drop' && this.drop && !this.dropListenersSetup) {
             this.setupDropListeners();
             this.dropListenersSetup = true;
@@ -191,6 +193,14 @@ export class ChunkifyUploader extends HTMLElement {
         return this.hasAttribute('uploading') || this.hasAttribute('error') || this.hasAttribute('success');
     }
 
+    get accept(): string {
+        return this.getAttribute('accept') ?? 'video/*,audio/*';
+    }
+
+    set accept(value: string) {
+        this.setAttribute('accept', value);
+    }
+
     get drop(): boolean {
         return this.hasAttribute('drop');
     }
@@ -238,7 +248,7 @@ export class ChunkifyUploader extends HTMLElement {
 
             </style>
             
-            <input type="file" accept="video/*,audio/*" style="display: none;">
+            <input type="file" style="display: none;">
             
             <slot></slot>
         `;
